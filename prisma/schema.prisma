@@ -1,0 +1,154 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+}
+model User {
+  DisplayName String? @db.VarChar(242)
+  Id String @id @default(uuid()) @db.Uuid
+  FirstName String @default("") @db.VarChar(80)
+  MiddleName String? @db.VarChar(80)
+  LastName String @default("") @db.VarChar(80)
+  Email String @unique @db.VarChar(254)
+  Username String? @unique @db.VarChar(100)
+  ContactNumber String? @unique @db.VarChar(32)
+  ProfilePicturePath String? @db.VarChar(2048)
+  IsActive Boolean @default(true)
+  SystemRole String @default("user")
+  TermsAcceptedAt DateTime?
+  PrivacyAcceptedAt DateTime?
+  EmailVerifiedAt DateTime?
+  CreatedAt DateTime @default(now())
+  UpdatedAt DateTime @default(now()) @updatedAt
+  UserCredentials UserCredentials?
+  userRoles UserRoleBinding[]
+  userPermissions UserPermission[] @relation("PermissionOwner")
+  grantedPermissions UserPermission[] @relation("PermissionGrantor")
+  refreshSessions RefreshSession[]
+  verificationTokens EmailVerificationToken[]
+  passwordResetTokens PasswordResetToken[]
+}
+model UserCredentials {
+  UserId String @id @db.Uuid
+  PasswordHash String
+  ResetPassword Boolean @default(true)
+  CredentialVersion Int @default(0)
+  LastLogin DateTime?
+  CreatedAt DateTime @default(now())
+  user User @relation(fields: [UserId], references: [Id], onDelete: Cascade)
+}
+model Role {
+  Id String @id @default(uuid()) @db.Uuid
+  Name String @db.VarChar(80)
+  NameKey String @unique @db.VarChar(80)
+  Description String? @db.VarChar(500)
+  CreatedAt DateTime @default(now())
+  UpdatedAt DateTime @default(now()) @updatedAt
+  userRoles UserRoleBinding[]
+  rolePermissions RolePermission[]
+}
+model UserRoleBinding {
+  UserId String @db.Uuid
+  RoleId String @db.Uuid
+  user User @relation(fields: [UserId], references: [Id], onDelete: Cascade)
+  role Role @relation(fields: [RoleId], references: [Id], onDelete: Cascade)
+  @@id([UserId,RoleId])
+  @@index([RoleId])
+}
+model RolePermission {
+  Id String @id @default(uuid()) @db.Uuid
+  RoleId String @db.Uuid
+  Permission String @db.VarChar(100)
+  CreatedAt DateTime @default(now())
+  role Role @relation(fields: [RoleId], references: [Id], onDelete: Cascade)
+  @@unique([RoleId,Permission])
+}
+model UserPermission {
+  Id String @id @default(uuid()) @db.Uuid
+  UserId String @db.Uuid
+  Permission String @db.VarChar(100)
+  GrantedByUserId String? @db.Uuid
+  CreatedAt DateTime @default(now())
+  user User @relation("PermissionOwner", fields: [UserId], references: [Id], onDelete: Cascade)
+  grantedBy User? @relation("PermissionGrantor", fields: [GrantedByUserId], references: [Id], onDelete: SetNull)
+  @@unique([UserId,Permission])
+}
+model UserArchive {
+  DisplayName String? @db.VarChar(242)
+  Id String @id @db.Uuid
+  FirstName String
+  MiddleName String?
+  LastName String
+  Email String
+  Username String?
+  ContactNumber String?
+  ProfilePicturePath String?
+  SystemRole String
+  IsActive Boolean
+  TermsAcceptedAt DateTime?
+  PrivacyAcceptedAt DateTime?
+  EmailVerifiedAt DateTime?
+  CreatedAt DateTime
+  UpdatedAt DateTime
+  ArchivedAt DateTime @default(now())
+  DirectGrants Json
+  @@index([Email])
+}
+model UserCredentialsArchive {
+  UserId String @id @db.Uuid
+  PasswordHash String
+  ResetPassword Boolean
+  CredentialVersion Int
+  LastLogin DateTime?
+  CreatedAt DateTime
+}
+model UserRoleBindingArchive {
+  Id String @id @default(uuid()) @db.Uuid
+  UserId String @db.Uuid
+  RoleId String @db.Uuid
+  @@unique([UserId,RoleId])
+}
+model RefreshSession {
+  Id String @id @default(uuid()) @db.Uuid
+  UserId String @db.Uuid
+  FamilyId String @db.Uuid
+  TokenHash String @unique @db.Char(64)
+  State String @default("active")
+  ExpiresAt DateTime
+  CreatedAt DateTime @default(now())
+  user User @relation(fields: [UserId], references: [Id], onDelete: Cascade)
+  @@index([UserId,FamilyId])
+}
+model EmailVerificationToken {
+  TokenHash String @id @db.Char(64)
+  UserId String @db.Uuid
+  ExpiresAt DateTime
+  UsedAt DateTime?
+  user User @relation(fields: [UserId], references: [Id], onDelete: Cascade)
+}
+model PasswordResetToken {
+  TokenHash String @id @db.Char(64)
+  UserId String @db.Uuid
+  ExpiresAt DateTime
+  UsedAt DateTime?
+  user User @relation(fields: [UserId], references: [Id], onDelete: Cascade)
+}
+
+// Append-only. Actor identifiers deliberately have no cascading User relation.
+model ActivityLog {
+  id String @id @default(uuid()) @db.Uuid
+  actorId String? @db.VarChar(128)
+  actorKind String @db.VarChar(20)
+  action String @db.VarChar(100)
+  entity String @db.VarChar(80)
+  entityId String? @db.VarChar(128)
+  requestId String @db.VarChar(128)
+  outcome String @db.VarChar(20)
+  changes Json
+  createdAt DateTime @default(now())
+  @@index([createdAt, id])
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+  @@index([entity, createdAt])
+}
